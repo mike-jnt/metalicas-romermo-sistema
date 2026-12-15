@@ -6,3 +6,16 @@
 .local-warning{background:#fff3d7;color:#583c08;padding:11px 25px;font-size:12px;line-height:1.6;border-bottom:1px solid #ebca8a}.local-warning b{margin-right:9px;font-weight:900}@media(max-width:700px){.local-warning{padding:10px 16px}}
 
 .cloud-banner{border-left:4px solid #e32340;background:#1c2532!important;color:#e7e9ef!important}.file-zone{padding:12px 0}.file-drop{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-weight:750}.attachments-list .visit-list-card{margin:8px 0}
+
+/* Modal de inicio: verificación de identidad del administrador canónico */
+.auth-validation{display:flex;align-items:flex-start;gap:11px;padding:12px;text-align:left;border:1px solid #e4e9f0;border-radius:11px;background:#f7f9fb;color:#526176}
+.auth-validation strong{font-size:12px;display:block;color:#263344;margin:1px 0 4px}
+.auth-validation small{font-size:11px;line-height:1.5;display:block;color:#718096}
+.auth-validation-dot{width:10px;height:10px;border-radius:50%;background:#97a4b6;flex:none;margin-top:5px}
+.auth-validation[data-status="checking"]{border-color:#f6bfcb;background:#fff5f7}
+.auth-validation[data-status="checking"] .auth-validation-dot{background:#dc1934;animation:pulse-romero 1s ease-in-out infinite}
+.auth-validation[data-status="ok"]{border-color:#c4e9d3;background:#f1fbf5}
+.auth-validation[data-status="ok"] .auth-validation-dot{background:#159960}
+.auth-validation[data-status="error"]{border-color:#f0b2bf;background:#fff2f5}
+.auth-validation[data-status="error"] .auth-validation-dot{background:#c31634}
+@keyframes pulse-romero{50%{opacity:.35}}

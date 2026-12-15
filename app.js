@@ -30,12 +30,19 @@ function modal(title,subtitle,body,footer,size=''){const o=$('#overlay');o.inner
 function submodal(title,body,footer){const o=$('#suboverlay');o.innerHTML=`<div class="modal-stage"><div class="modal small" role="dialog" aria-modal="true" aria-label="${e(title)}"><div class="modal-head"><h2>${e(title)}</h2><button class="close-btn" data-close="sub">×</button></div><div class="modal-body">${body}</div><div class="modal-foot">${footer}</div></div></div>`;o.classList.remove('hidden');o.addEventListener('click',outsideClose,{once:true});}
 function outsideClose(ev){if(ev.target.classList.contains('modal-stage'))closeModal(ev.currentTarget.id==='suboverlay'?'sub':'main')}
 function closeModal(which='main'){const id=which==='sub'?'#suboverlay':'#overlay';$(id).classList.add('hidden');$(id).innerHTML='';}
+function authStatus(status,title,detail){
+ const box=$('#auth-validation');if(!box)return;
+ box.dataset.status=status;
+ $('#auth-validation-title').textContent=title;
+ $('#auth-validation-detail').textContent=detail;
+}
 function showLogin(){
  $('#shell').classList.add('hidden');$('#auth-screen').classList.remove('hidden');
  $('#auth-title').textContent='Bienvenido de nuevo';
  $('#auth-explainer').textContent='Ingresa con una cuenta autorizada en Firebase Authentication y Firestore.';
  $('#auth-submit').textContent='Ingresar al sistema';
  $('#auth-form').dataset.setup='0';
+ authStatus('idle','Verificación del acceso','Al ingresar verificaremos tu correo, permisos y el primer administrador registrado en Authentication.');
 }
 
 function showShell(){ $('#shell').classList.remove('hidden');$('#auth-screen').classList.add('hidden');$('#today-label').textContent=new Intl.DateTimeFormat('es-CO',{dateStyle:'long',timeZone:'America/Bogota'}).format(new Date());}
@@ -44,7 +51,15 @@ async function init(){
   catch(err){showLogin(false);toast(errText(err),true)}
   $('#auth-form').addEventListener('submit',async(ev)=>{
     ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget));
-    const btn=$('#auth-submit');btn.disabled=true;try{await api('/login',{method:'POST',body:data});showShell();await page('dashboard');toast('Bienvenido al sistema Metálicas Romero.')}catch(error){toast(errText(error),true)}finally{btn.disabled=false}
+    const btn=$('#auth-submit');btn.disabled=true;
+    authStatus('checking','Verificando identidad…','Consultando Firebase Authentication, tu perfil y el registro del primer administrador.');
+    try{
+      const login=await api('/login',{method:'POST',body:data});
+      authStatus('ok',login.firstAdminVerified?'Administrador inicial verificado':'Usuario autorizado',login.firstAdminVerified?'Tu correo coincide con el primer administrador registrado.':'Tu correo figura entre los usuarios autorizados.');
+      showShell();await page('dashboard');
+      toast(login.firstAdminVerified?'Bienvenido: administrador principal verificado.':'Bienvenido al sistema Metálicas Romero.');
+    }catch(error){authStatus('error','No se completó la validación',errText(error));toast(errText(error),true)}finally{btn.disabled=false}
+
   });
   $('#nav').addEventListener('click',async ev=>{const btn=ev.target.closest('[data-page]');if(btn){$('#sidebar').classList.remove('open');await page(btn.dataset.page)}});
   $('#toggle-nav').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));

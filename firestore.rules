@@ -3,14 +3,18 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signed() { return request.auth != null; }
     function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function bootstrapPath() { return /databases/$(database)/documents/settings/authBootstrap; }
     function staff() {
       return signed() && exists(userPath())
         && get(userPath()).data.active == true
         && get(userPath()).data.email == request.auth.token.email
         && get(userPath()).data.role in ['admin','editor','reader'];
     }
-    function editor() { return staff() && get(userPath()).data.role in ['admin','editor']; }
-    function admin() { return staff() && get(userPath()).data.role == 'admin'; }
+    function editor() { return staff() && (get(userPath()).data.role == 'editor' || admin()); }
+    function admin() { return staff() && get(userPath()).data.role == 'admin'
+      && exists(bootstrapPath())
+      && get(bootstrapPath()).data.first_admin_uid == request.auth.uid
+      && get(bootstrapPath()).data.first_admin_email == request.auth.token.email; }
     function small() { return request.resource.data.size() <= 35; }
     function userKeys() { return request.resource.data.keys(); }
 
@@ -21,7 +25,8 @@ service cloud.firestore {
       allow list, create, update, delete: if false;
     }
     match /settings/{settingId} {
-      allow get: if admin();
+      // Registro de primer administrador: visible para cuentas activas; jamás editable desde el navegador.
+      allow get: if (settingId == 'authBootstrap' && staff()) || admin();
       allow create: if admin() && settingId == 'initialProviders'
         && userKeys().hasOnly(['initialized_at','initialized_by'])
         && request.resource.data.initialized_by == request.auth.uid;

@@ -5,6 +5,7 @@ import {getFirestore,collection,doc,getDoc,getDocs,query,where,limit,runTransact
 import {jsPDF} from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {calcQuote,cleanQuote,cleanPrice,cleanVisit,checkVisit,dateKey,validateFileInfo,numQuote} from './spark-logic.js';
+import {validateBootstrapForLogin} from './scripts/auth-select.mjs';
 
 const firebaseConfig={
  apiKey:'AIzaSyDNysTyzVQgxYZ63W7yTLloCGXhpxD-YVw',
@@ -15,7 +16,7 @@ const firebaseConfig={
 };
 const fireapp=initializeApp(firebaseConfig);
 const auth=getAuth(fireapp),db=getFirestore(fireapp);
-let profile=null;
+let profile=null,loginValidation=null;
 const ready=new Promise(resolve=>onAuthStateChanged(auth,()=>resolve(),()=>resolve()));
 const now=()=>new Date().toISOString();
 const ref=(c,id)=>doc(db,c,String(id));
@@ -25,12 +26,22 @@ function assertWrite(){if(!userCanWrite())throw Error('Tu usuario solo tiene per
 function assertAdmin(){if(profile?.role!=='admin'||!profile?.active)throw Error('Solo el administrador puede realizar esta acción.');}
 async function rows(c){const snap=await getDocs(query(collection(db,c),limit(900)));return snap.docs.map(d=>({...d.data(),id:Number(d.id)||d.id}));}
 async function reprofile(){
- if(!auth.currentUser){profile=null;return null}
- try{const s=await getDoc(ref('users',auth.currentUser.uid));profile=s.exists()?s.data():null;
-  // Firebase Auth valida la existencia y contraseña. El perfil debe pertenecer al mismo correo/UID.
-  if(profile && (!profile.email || profile.email!==auth.currentUser.email))profile=null;
-  return profile}
- catch(e){profile=null;throw Error('No fue posible consultar tu perfil. '+(e.message||''))}
+ if(!auth.currentUser){profile=null;loginValidation=null;return null;}
+ let s,b;
+ try{
+  s=await getDoc(ref('users',auth.currentUser.uid));
+  profile=s.exists()?s.data():null;
+  if(profile && String(profile.email||'').trim().toLowerCase()!==String(auth.currentUser.email||'').trim().toLowerCase())profile=null;
+  if(!profile)throw Error('Este correo existe en Authentication, pero no tiene un perfil autorizado. Ejecuta la opción 10 del menú local.');
+  // settings/authBootstrap lo establece exclusivamente Admin SDK local (no se puede escribir desde Hosting).
+  b=await getDoc(ref('settings','authBootstrap'));
+  loginValidation=validateBootstrapForLogin({...profile,uid:auth.currentUser.uid,email:auth.currentUser.email},b.exists()?b.data():null);
+  return profile;
+ }catch(e){
+  profile=null;loginValidation=null;
+  if(e.code==='permission-denied')throw Error('No fue posible verificar los permisos. Publica primero las reglas de Firestore y revisa tu perfil.');
+  throw e;
+ }
 }
 async function seqCreate(c,record){
  assertWrite();return runTransaction(db,async t=>{
@@ -225,20 +236,22 @@ function message(err){
 window.romeroCloudApi=async function(endpoint,{method='GET',body=null}={}){
  await ready;
  if(endpoint==='/session'){
-  await reprofile();return {authenticated:Boolean(auth.currentUser&&profile?.active&&['admin','editor','reader'].includes(profile.role)),needs_setup:false,setup_token_required:false,username:auth.currentUser?.email||''};
+  await reprofile();return {authenticated:Boolean(auth.currentUser&&loginValidation?.authorized),needs_setup:false,setup_token_required:false,username:auth.currentUser?.email||'',role:loginValidation?.role||null,firstAdminVerified:loginValidation?.firstAdminVerified||false};
  }
  if(endpoint==='/login'&&method==='POST'){
-  try{await signInWithEmailAndPassword(auth,body.username,body.password);await reprofile();}
-  catch(e){throw message(e)}
-  if(!profile?.active||!['admin','editor','reader'].includes(profile.role)){
-   await signOut(auth);profile=null;throw Error('Cuenta no autorizada: verifica que el correo exista en Authentication y su perfil users/UID esté activo. Ejecuta 10_SINCRONIZAR_USUARIOS_AUTH.cmd.');
+  try{
+   await signInWithEmailAndPassword(auth,body.username,body.password);
+   await reprofile();
+   if(profile.role==='admin')await ensureDefaultProviders();
+   return {ok:true,role:loginValidation.role,firstAdminVerified:loginValidation.firstAdminVerified};
+  }catch(e){
+   await signOut(auth).catch(()=>{});profile=null;loginValidation=null;
+   throw message(e);
   }
-  if(profile.role==='admin')await ensureDefaultProviders();
-  return {ok:true};
  }
  if(endpoint==='/setup')throw Error('Spark: el administrador se autoriza desde Firebase Console, no desde el navegador.');
- if(endpoint==='/logout'&&method==='POST'){await signOut(auth);profile=null;return {ok:true};}
- if(!auth.currentUser||!profile?.active)throw Error('Debes iniciar sesión con una cuenta autorizada.');
+ if(endpoint==='/logout'&&method==='POST'){await signOut(auth);profile=null;loginValidation=null;return {ok:true};}
+ if(!auth.currentUser||!loginValidation?.authorized)throw Error('Debes iniciar sesión con una cuenta autorizada.');
  try{
   if(method==='GET')return await readOp(endpoint);
   if(endpoint.startsWith('/prices'))return await priceWrite(method,endpoint,body);

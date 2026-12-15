@@ -1,13 +1,13 @@
 {
   "name": "metalicas-romero-spark",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check scripts/bootstrap-auth-users.mjs && node --test tests/*.test.mjs",
+    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check scripts/bootstrap-auth-users.mjs && node --check scripts/publicar-git-seguro.mjs && node --test tests/*.test.mjs",
     "sync:auth": "node scripts/bootstrap-auth-users.mjs"
   },
   "dependencies": {
