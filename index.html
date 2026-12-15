@@ -17,14 +17,15 @@
     <p id="auth-explainer">Ingresa para administrar cotizaciones, precios y agendas.</p>
     <form id="auth-form" class="stack-lg">
       <label>Correo electrónico <input name="username" type="email" autocomplete="username" required placeholder="correo@empresa.com"/></label>
-      <label>Contraseña <input name="password" type="password" autocomplete="current-password" minlength="8" required placeholder="Tu contraseña"/></label>
+      <label>Contraseña <input name="password" type="password" autocomplete="current-password" required placeholder="Tu contraseña"/></label>
+      <button id="auth-reset-btn" class="auth-reset-link" type="button">¿Olvidaste tu contraseña?</button>
       <div class="auth-validation" id="auth-validation" role="status" aria-live="polite">
         <span class="auth-validation-dot" aria-hidden="true"></span>
         <div><strong id="auth-validation-title">Verificación del acceso</strong><small id="auth-validation-detail">Se comprobarán el correo de Authentication, el perfil y el primer administrador autorizado.</small></div>
       </div>
       <button type="submit" class="btn btn-red full" id="auth-submit">Ingresar al sistema</button>
     </form>
-    <p class="auth-foot">Acceso privado. El administrador autoriza las cuentas desde Firebase Console.</p>
+    <p class="auth-foot">Usa la contraseña de Firebase Authentication, no necesariamente la de tu cuenta de Google. Acceso privado. El administrador autoriza las cuentas desde Firebase Console.</p>
   </div>
 </div>
 <div class="layout hidden" id="shell">

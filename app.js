@@ -61,6 +61,20 @@ async function init(){
     }catch(error){authStatus('error','No se completó la validación',errText(error));toast(errText(error),true)}finally{btn.disabled=false}
 
   });
+  $('#auth-reset-btn').addEventListener('click',async()=>{
+    const email=$('#auth-form').elements.username.value.trim();
+    if(!email){
+      authStatus('error','Necesitamos tu correo','Escribe tu correo en el campo superior y pulsa nuevamente «¿Olvidaste tu contraseña?».');
+      $('#auth-form').elements.username.focus();
+      return;
+    }
+    const btn=$('#auth-reset-btn');btn.disabled=true;
+    try{
+      await api('/password-reset',{method:'POST',body:{email}});
+      authStatus('ok','Revisa tu correo','Si la cuenta existe y usa contraseña, Firebase enviará un enlace para restablecerla. Revisa también spam.');
+    }catch(error){authStatus('error','No se pudo enviar el enlace',errText(error));}
+    finally{btn.disabled=false;}
+  });
   $('#nav').addEventListener('click',async ev=>{const btn=ev.target.closest('[data-page]');if(btn){$('#sidebar').classList.remove('open');await page(btn.dataset.page)}});
   $('#toggle-nav').addEventListener('click',()=>$('#sidebar').classList.toggle('open'));
   $('#new-quote-top').addEventListener('click',()=>openQuoteModal());

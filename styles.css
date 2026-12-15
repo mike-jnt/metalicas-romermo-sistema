@@ -24,3 +24,7 @@
 :focus-visible{outline:3px solid #f35b73;outline-offset:2px}
 @media(max-width:430px){.form-grid,.form-grid.cols3,.form-grid.cols4{grid-template-columns:minmax(0,1fr)}.auth-card{padding:25px 20px}.modal-foot{gap:8px}.modal-foot .btn{white-space:normal}.stat h3{font-size:20px}.page-heading h1{font-size:24px}}
 @media(prefers-reduced-motion:reduce){.btn,.sidebar,.photo-tile img{transition:none!important;animation:none!important}}
+
+/* Recuperación segura de acceso · v3.4 */
+.auth-reset-link{border:0;background:none;color:#bb1935;text-align:right;font-size:12px;font-weight:750;padding:0 2px;text-decoration:underline;text-underline-offset:3px;align-self:flex-end}
+.auth-reset-link:hover{color:#80132a}

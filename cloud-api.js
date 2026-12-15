@@ -1,6 +1,6 @@
 /* METÁLICAS ROMERO · v3 Spark — Solo Firebase Hosting + Auth + Firestore. Sin Functions ni Storage. */
 import {initializeApp} from 'firebase/app';
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from 'firebase/auth';
+import {getAuth,signInWithEmailAndPassword,sendPasswordResetEmail,signOut,onAuthStateChanged} from 'firebase/auth';
 import {getFirestore,collection,doc,getDoc,getDocs,query,where,limit,runTransaction,setDoc,updateDoc,writeBatch,deleteDoc} from 'firebase/firestore';
 import {jsPDF} from 'jspdf';
 import autoTable from 'jspdf-autotable';
@@ -229,18 +229,45 @@ async function importBackup(text){
 }
 function message(err){
  const code=String(err?.code||'');
- const map={'permission-denied':'Permiso denegado. Comprueba tu usuario y que las reglas de Firestore estén desplegadas.',
- 'auth/invalid-credential':'Correo o contraseña incorrectos.','auth/too-many-requests':'Demasiados intentos de acceso.','unavailable':'Sin conexión con Firestore. Revisa internet.'};
- return new Error(map[code]||err?.message||'Error de Firestore.');
+ const map={
+  'auth/invalid-credential':'Firebase no pudo validar esos datos (auth/invalid-credential). Verifica el correo en Authentication del proyecto metalicas-romero-sistema y restablece su contraseña si es necesario.',
+  'auth/invalid-login-credentials':'Firebase no pudo validar el correo o la contraseña (auth/invalid-login-credentials). Comprueba los datos o restablece la contraseña.',
+  'auth/wrong-password':'Firebase no pudo validar el correo o la contraseña (auth/wrong-password). Usa la opción de restablecimiento si hace falta.',
+  'auth/user-not-found':'Firebase no pudo validar el correo o la contraseña (auth/user-not-found). Revisa el proyecto y el usuario registrado.',
+  'auth/invalid-email':'La dirección de correo no tiene un formato válido (auth/invalid-email).',
+  'auth/user-disabled':'Esta cuenta está deshabilitada en Firebase Authentication (auth/user-disabled).',
+  'auth/operation-not-allowed':'El método Correo electrónico/Contraseña no está habilitado en Firebase Authentication (auth/operation-not-allowed).',
+  'auth/invalid-api-key':'Firebase rechazó la configuración de la app (auth/invalid-api-key). Revisa el proyecto de Firebase.',
+  'auth/app-not-authorized':'La aplicación no está autorizada para usar este proyecto Firebase (auth/app-not-authorized).',
+  'auth/unauthorized-domain':'El dominio actual no está autorizado en Authentication (auth/unauthorized-domain).',
+  'auth/network-request-failed':'No fue posible contactar a Firebase. Revisa tu conexión a Internet.',
+  'auth/too-many-requests':'Firebase bloqueó temporalmente los intentos de acceso. Inténtalo más tarde o recupera la contraseña.',
+  'permission-denied':'La contraseña fue aceptada, pero Firestore no permitió validar el perfil. Revisa las reglas publicadas y la opción 10 del CMD.',
+  'unavailable':'Sin conexión con Firestore. Revisa internet.'
+ };
+ return new Error(map[code]||err?.message||'No fue posible completar la solicitud en Firebase.');
 }
 window.romeroCloudApi=async function(endpoint,{method='GET',body=null}={}){
  await ready;
  if(endpoint==='/session'){
   await reprofile();return {authenticated:Boolean(auth.currentUser&&loginValidation?.authorized),needs_setup:false,setup_token_required:false,username:auth.currentUser?.email||'',role:loginValidation?.role||null,firstAdminVerified:loginValidation?.firstAdminVerified||false};
  }
+ if(endpoint==='/password-reset'&&method==='POST'){
+  const email=String(body?.email||'').trim();
+  if(!email||!email.includes('@'))throw Error('Escribe primero tu correo electrónico para recuperar la contraseña.');
+  try{
+   await sendPasswordResetEmail(auth,email);
+   return {ok:true};
+  }catch(e){
+   // Evitar revelar si una cuenta existe: mismo resultado cuando el proveedor
+   // devuelve user-not-found en proyectos sin protección contra enumeración.
+   if(e?.code==='auth/user-not-found')return {ok:true};
+   throw message(e);
+  }
+ }
  if(endpoint==='/login'&&method==='POST'){
   try{
-   await signInWithEmailAndPassword(auth,body.username,body.password);
+   await signInWithEmailAndPassword(auth,String(body?.username||'').trim(),String(body?.password||''));
    await reprofile();
    if(profile.role==='admin')await ensureDefaultProviders();
    return {ok:true,role:loginValidation.role,firstAdminVerified:loginValidation.firstAdminVerified};
