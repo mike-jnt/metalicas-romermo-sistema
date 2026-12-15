@@ -27,3 +27,11 @@ credenciales/
 private/
 **/serviceAccount*.json
 **/*-adminsdk-*.json
+
+# Herramientas de mantenimiento: solo locales
+administracion/
+*.cmd
+*.bat
+GUIA_DESPLIEGUE_PASO_A_PASO.md
+EMPIEZA_AQUI.txt
+README_LOCAL.md

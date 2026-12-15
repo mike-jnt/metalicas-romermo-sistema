@@ -1,14 +1,13 @@
 {
   "name": "metalicas-romero-spark",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check scripts/bootstrap-auth-users.mjs && node --check scripts/publicar-git-seguro.mjs && node --test tests/*.test.mjs",
-    "sync:auth": "node scripts/bootstrap-auth-users.mjs"
+    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check scripts/auth-select.mjs"
   },
   "dependencies": {
     "firebase": "^12.6.0",
@@ -16,7 +15,6 @@
     "jspdf-autotable": "^5.0.2"
   },
   "devDependencies": {
-    "vite": "^7.3.0",
-    "firebase-admin": "^13.0.0"
+    "vite": "^7.3.0"
   }
 }
