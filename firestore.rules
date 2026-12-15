@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function userPath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function staff() {
+      return signed() && exists(userPath())
+        && get(userPath()).data.active == true
+        && get(userPath()).data.email == request.auth.token.email
+        && get(userPath()).data.role in ['admin','editor','reader'];
+    }
+    function editor() { return staff() && get(userPath()).data.role in ['admin','editor']; }
+    function admin() { return staff() && get(userPath()).data.role == 'admin'; }
+    function small() { return request.resource.data.size() <= 35; }
+    function userKeys() { return request.resource.data.keys(); }
+
+    // El primer administrador se asigna con script local Admin SDK (nunca en navegador).
+    // Nadie puede darse permisos a sí mismo desde la página web.
+    match /users/{uid} {
+      allow get: if signed() && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
+    match /settings/{settingId} {
+      allow get: if admin();
+      allow create: if admin() && settingId == 'initialProviders'
+        && userKeys().hasOnly(['initialized_at','initialized_by'])
+        && request.resource.data.initialized_by == request.auth.uid;
+      allow update, delete, list: if false;
+    }
+    match /counters/{id} {
+      allow get: if editor();
+      allow list, delete: if false;
+      allow create: if editor() && userKeys().hasOnly(['value'])
+        && request.resource.data.value is int
+        && (request.resource.data.value == 1 || (admin() && request.resource.data.value > 0 && request.resource.data.value <= 100000000));
+      allow update: if editor() && userKeys().hasOnly(['value'])
+        && request.resource.data.value is int
+        && (request.resource.data.value == resource.data.value + 1
+          || (admin() && request.resource.data.value >= resource.data.value && request.resource.data.value <= 100000000));
+    }
+    match /prices/{priceId} {
+      allow read: if staff();
+      allow create, update: if editor() && small()
+        && request.resource.data.keys().hasOnly([
+          'id','category','model','material','color','finish','width_m','height_m',
+          'length_m','unit','unit_price','notes','active','created_at','updated_at'
+        ]) && request.resource.data.model is string
+        && request.resource.data.model.size() > 0 && request.resource.data.model.size() <= 200;
+      allow delete: if false;
+    }
+    match /providers/{providerId} {
+      allow read: if staff();
+      allow create, update: if editor() && small()
+        && request.resource.data.keys().hasOnly(['id','name','phone','active'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0;
+      allow delete: if false;
+    }
+    match /quotes/{quoteId} {
+      allow read: if staff();
+      allow create, update: if editor() && small()
+        && request.resource.data.keys().hasOnly([
+          'id','number','customer_name','customer_phone','customer_email',
+          'customer_address','date','valid_until','status','conditions','notes',
+          'items','subtotal','discount','shipping','tax_pct','tax_amount','total',
+          'created_at','updated_at'
+        ])
+        && request.resource.data.customer_name is string
+        && request.resource.data.customer_name.size() > 0
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 100
+        && request.resource.data.total is number
+        && request.resource.data.total >= 0;
+      allow delete: if false;
+    }
+    // Bloque diario compartido por proveedor. Se usa en transacciones web.
+    match /agendaDays/{dayId} {
+      allow read: if staff();
+      allow create, update: if editor() && small()
+        && request.resource.data.keys().hasOnly(['provider_id','date','slots','updated_at'])
+        && request.resource.data.provider_id is int
+        && request.resource.data.slots is map
+        && request.resource.data.slots.size() <= 120;
+      allow delete: if false;
+    }
+    match /visits/{visitId} {
+      allow read: if staff();
+      allow create, update: if editor() && small()
+        && request.resource.data.keys().hasOnly([
+          'id','provider_id','title','customer_name','phone','address','start_at',
+          'end_at','type','status','quote_id','notes','day_key','created_at','updated_at'
+        ])
+        && request.resource.data.provider_id is int
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.start_at is string
+        && request.resource.data.end_at is string;
+      allow delete: if false;
+    }
+    // Los binarios van en documentos separados, NO en Firebase Storage.
+    match /quoteAttachments/{fileId} {
+      allow read: if staff();
+      allow create: if editor() && small()
+        && request.resource.data.keys().hasOnly([
+          'quote_id','name','mime','size','sha256','chunk_count','status','created_by','created_at'
+        ])
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.status == 'uploading'
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 6291456
+        && request.resource.data.chunk_count is int
+        && request.resource.data.chunk_count > 0
+        && request.resource.data.chunk_count <= 50
+        && request.resource.data.mime in ['application/pdf','image/jpeg','image/png','image/webp'];
+      allow update: if editor() && small()
+        && resource.data.status == 'uploading'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status == 'ready';
+      allow delete: if editor();
+      match /chunks/{chunkId} {
+        allow read: if staff();
+        allow create: if editor() && small()
+          && request.resource.data.keys().hasOnly(['index','data','owner'])
+          && request.resource.data.owner == request.auth.uid
+          && request.resource.data.index is int
+          && request.resource.data.index >= 0
+          && request.resource.data.index < 50
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 200000;
+        allow update: if false;
+        allow delete: if editor();
+      }
+    }
+    match /{docPath=**} { allow read, write: if false; }
+  }
+}
