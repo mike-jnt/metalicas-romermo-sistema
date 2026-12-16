@@ -21,7 +21,7 @@
       <button id="auth-reset-btn" class="auth-reset-link" type="button">¿Olvidaste tu contraseña?</button>
       <div class="auth-validation" id="auth-validation" role="status" aria-live="polite">
         <span class="auth-validation-dot" aria-hidden="true"></span>
-        <div><strong id="auth-validation-title">Verificación del acceso</strong><small id="auth-validation-detail">Se comprobarán el correo de Authentication, el perfil y el primer administrador autorizado.</small></div>
+        <div><strong id="auth-validation-title">Verificación del acceso</strong><small id="auth-validation-detail">Se comprobarán el correo de Authentication, el perfil y el administrador autorizado.</small></div>
       </div>
       <button type="submit" class="btn btn-red full" id="auth-submit">Ingresar al sistema</button>
     </form>
@@ -58,13 +58,33 @@
     </header>
     <div class="local-warning cloud-banner"><b>METÁLICAS ROMERO · FIREBASE SPARK</b> Cotizaciones y adjuntos en Firestore · Acceso privado · Agendas por proveedor · PDF descargable.</div>
     <main id="content" class="content" aria-live="polite"></main>
-    <footer class="footer">Metálicas Romero · Sistema de gestión · Horarios: Colombia (America/Bogotá)</footer>
+    <footer class="footer">Metálicas Romero · Sistema de gestión v3.6 · Horarios: Colombia (America/Bogotá)</footer>
   </div>
 </div>
 <div id="overlay" class="overlay hidden" aria-live="polite"></div>
 <div id="suboverlay" class="overlay suboverlay hidden" aria-live="polite"></div>
 <div id="toast" class="toast hidden" role="status"></div>
 
+<script>
+// Fallback visible si fallan módulos o recursos: evita una pantalla totalmente blanca.
+(function(){
+  let displayed=false;
+  function report(message){
+    if(displayed) return;
+    displayed=true;
+    console.error('[Metálicas Romero] Fallo de inicialización:', message);
+    const container=document.createElement('div');
+    container.setAttribute('role','alert');
+    container.style.cssText='position:fixed;z-index:99999;left:16px;right:16px;bottom:16px;max-width:640px;margin:auto;padding:18px 20px;background:#1b232e;color:#fff;border:2px solid #d21e38;border-radius:12px;box-shadow:0 12px 48px #0008;font:14px/1.5 system-ui,sans-serif';
+    const headline=document.createElement('strong'); headline.textContent='No se pudo cargar una parte del sistema.';
+    const detail=document.createElement('p'); detail.textContent='Comprueba tu conexión y recarga la página (Ctrl + F5). Si continúa, verifica el despliegue de JavaScript y CSS desde el menú CMD.';
+    detail.style.margin='6px 0 0';
+    container.append(headline,detail);document.body.append(container);
+  }
+  window.addEventListener('error', e=>{if(e.target!==window && (e.target.tagName==='SCRIPT'||e.target.tagName==='LINK'))report('Recurso no encontrado'); else if(e.target===window && e.message && /import|module|failed to fetch|dynamic|script error/i.test(e.message))report(e.message);},true);
+  window.addEventListener('unhandledrejection',e=>{const msg=String(e.reason?.message||'');if(/module|failed to fetch|import/i.test(msg))report(msg);});
+})();
+</script>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

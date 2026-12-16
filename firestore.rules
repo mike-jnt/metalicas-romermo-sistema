@@ -18,14 +18,14 @@ service cloud.firestore {
     function small() { return request.resource.data.size() <= 35; }
     function userKeys() { return request.resource.data.keys(); }
 
-    // El primer administrador se asigna con script local Admin SDK (nunca en navegador).
+    // Administrador vigente: asignado/rotado únicamente por Admin SDK local, nunca desde navegador.
     // Nadie puede darse permisos a sí mismo desde la página web.
     match /users/{uid} {
       allow get: if signed() && request.auth.uid == uid;
       allow list, create, update, delete: if false;
     }
     match /settings/{settingId} {
-      // Registro de primer administrador: visible para cuentas activas; jamás editable desde el navegador.
+      // Registro del administrador vigente: visible para cuentas activas; jamás editable desde el navegador.
       allow get: if (settingId == 'authBootstrap' && staff()) || admin();
       allow create: if admin() && settingId == 'initialProviders'
         && userKeys().hasOnly(['initialized_at','initialized_by'])

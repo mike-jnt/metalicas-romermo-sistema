@@ -6,6 +6,7 @@ import {jsPDF} from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import {calcQuote,cleanQuote,cleanPrice,cleanVisit,checkVisit,dateKey,validateFileInfo,numQuote} from './spark-logic.js';
 import {validateBootstrapForLogin} from './scripts/auth-select.mjs';
+import {parseApiRoute} from './routing.js';
 
 const firebaseConfig={
  apiKey:'AIzaSyDNysTyzVQgxYZ63W7yTLloCGXhpxD-YVw',
@@ -157,7 +158,7 @@ async function visitWrite(method,path,body){
  });}catch(err){throw Error(err?.message||'No se pudo guardar la cita. Comprueba si el horario sigue libre.');}
 }
 async function readOp(path){
- const url=new URL('https://local/'+path),p=url.pathname,q=url.searchParams;
+ const {path:p,query:q}=parseApiRoute(path);
  if(p==='/prices'){
   let r=(await rows('prices')).filter(x=>x.active!==0),needle=named(q.get('q')).toLowerCase(),cat=q.get('category');
   if(needle)r=r.filter(x=>[x.model,x.material,x.color].some(v=>String(v||'').toLowerCase().includes(needle)));
@@ -250,7 +251,9 @@ function message(err){
 window.romeroCloudApi=async function(endpoint,{method='GET',body=null}={}){
  await ready;
  if(endpoint==='/session'){
-  await reprofile();return {authenticated:Boolean(auth.currentUser&&loginValidation?.authorized),needs_setup:false,setup_token_required:false,username:auth.currentUser?.email||'',role:loginValidation?.role||null,firstAdminVerified:loginValidation?.firstAdminVerified||false};
+  await reprofile();
+  if(auth.currentUser && loginValidation?.authorized && loginValidation.role==='admin')await ensureDefaultProviders();
+  return {authenticated:Boolean(auth.currentUser&&loginValidation?.authorized),needs_setup:false,setup_token_required:false,username:auth.currentUser?.email||'',role:loginValidation?.role||null,firstAdminVerified:loginValidation?.firstAdminVerified||false};
  }
  if(endpoint==='/password-reset'&&method==='POST'){
   const email=String(body?.email||'').trim();
@@ -345,7 +348,7 @@ function cop(v){return '$'+Math.round(Number(v)||0).toLocaleString('es-CO')}
 function toDataUrl(blob){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(blob)})}
 async function logoData(){try{const response=await fetch(new URL('./assets/logo-full.png',document.baseURI));if(!response.ok)return null;return await toDataUrl(await response.blob())}catch{return null}}
 async function createQuotePDF(quote){
- const q=copy(quote);
+ const q=quote && typeof quote==='object'?quote:{};
  const doc=new jsPDF({unit:'mm',format:'a4'});
  const pageWidth=doc.internal.pageSize.getWidth();
  doc.setFillColor(18,24,32);doc.rect(0,0,pageWidth,38,'F');

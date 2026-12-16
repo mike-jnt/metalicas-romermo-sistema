@@ -23,6 +23,7 @@ const unitOptions=(selected='unidad')=>Object.entries(units).map(([k,t])=>`<opti
 function errText(err){return err?.message || 'Se produjo un error. Intenta nuevamente.'}
 function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className=`toast${error?' error':''}`;clearTimeout(s.toastTimer);s.toastTimer=setTimeout(()=>el.classList.add('hidden'),4500)}
 async function api(endpoint, {method='GET',body=null}={}) {
+  if (typeof window.romeroCloudApi !== 'function') throw new Error('No se inicializó la conexión con Firebase. Recarga el sistema.');
   return window.romeroCloudApi(endpoint,{method,body});
 }
 function qPayload(q){return encodeURIComponent(q||'')}
@@ -42,7 +43,7 @@ function showLogin(){
  $('#auth-explainer').textContent='Ingresa con una cuenta autorizada en Firebase Authentication y Firestore.';
  $('#auth-submit').textContent='Ingresar al sistema';
  $('#auth-form').dataset.setup='0';
- authStatus('idle','Verificación del acceso','Al ingresar verificaremos tu correo, permisos y el primer administrador registrado en Authentication.');
+ authStatus('idle','Verificación del acceso','Al ingresar verificaremos tu correo, permisos y el administrador vigente en Firestore.');
 }
 
 function showShell(){ $('#shell').classList.remove('hidden');$('#auth-screen').classList.add('hidden');$('#today-label').textContent=new Intl.DateTimeFormat('es-CO',{dateStyle:'long',timeZone:'America/Bogota'}).format(new Date());}
@@ -52,10 +53,10 @@ async function init(){
   $('#auth-form').addEventListener('submit',async(ev)=>{
     ev.preventDefault();const data=Object.fromEntries(new FormData(ev.currentTarget));
     const btn=$('#auth-submit');btn.disabled=true;
-    authStatus('checking','Verificando identidad…','Consultando Firebase Authentication, tu perfil y el registro del primer administrador.');
+    authStatus('checking','Verificando identidad…','Consultando Firebase Authentication, tu perfil y el registro del administrador vigente.');
     try{
       const login=await api('/login',{method:'POST',body:data});
-      authStatus('ok',login.firstAdminVerified?'Administrador inicial verificado':'Usuario autorizado',login.firstAdminVerified?'Tu correo coincide con el primer administrador registrado.':'Tu correo figura entre los usuarios autorizados.');
+      authStatus('ok',login.firstAdminVerified?'Administrador autorizado verificado':'Usuario autorizado',login.firstAdminVerified?'Tu correo coincide con el administrador vigente registrado.':'Tu correo figura entre los usuarios autorizados.');
       showShell();await page('dashboard');
       toast(login.firstAdminVerified?'Bienvenido: administrador principal verificado.':'Bienvenido al sistema Metálicas Romero.');
     }catch(error){authStatus('error','No se completó la validación',errText(error));toast(errText(error),true)}finally{btn.disabled=false}

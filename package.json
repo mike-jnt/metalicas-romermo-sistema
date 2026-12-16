@@ -1,13 +1,15 @@
 {
   "name": "metalicas-romero-spark",
-  "version": "3.4.0",
+  "version": "3.6.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check scripts/auth-select.mjs"
+    "check": "node --check app.js && node --check cloud-api.js && node --check spark-logic.js && node --check routing.js && node --check scripts/auth-select.mjs",
+    "test": "node --test administracion/tests/*.test.mjs",
+    "verify:dist": "node administracion/scripts/verificar-compilacion.mjs"
   },
   "dependencies": {
     "firebase": "^12.6.0",
